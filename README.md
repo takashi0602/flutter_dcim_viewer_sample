@@ -1,17 +1,84 @@
 # flutter_dcim_viewer_sample
 
-A new Flutter project.
+カメラを USB-C で iPad に直結し、SD カードの中の写真を Flutter で一覧・EXIF 表示するサンプルです。
 
-## Getting Started
+Flutter アドベントカレンダーの記事「撮ったその場で、SDカードの中をFlutterで覗く」用に作りました。
 
-This project is a starting point for a Flutter application.
+- 記事：（公開したらリンクを貼る）
 
-A few resources to get you started if this is your first Flutter project:
+## できること
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+- カードの `DCIM` フォルダ（またはカードそのもの）を選ぶと、サブフォルダまで辿って JPEG（.JPG）と RAW（.ARW）を一覧にする
+- 同じ名前の JPEG と ARW は 1 枚にまとめ、「RAW+JPEG」のバッジを付ける
+- サムネイルは、JPEG は縮小して、ARW は**埋め込みプレビュー JPEG を取り出して**表示する（RAW 現像はしない）
+- シャッタースピード・F値・ISO 感度・焦点距離・レンズ名・撮影日時を、一覧に小さく、詳細画面で全部表示する
+- カードは**読み取りのみ**（書き込み・削除・移動はしない）
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+動作対象は iPad（iPadOS）だけです。
+
+## ファイル構成
+
+```
+pigeons/folder_access_api.dart   Pigeon の定義（Dart と Swift のコードを生成する）
+ios/Runner/FolderAccess.swift    フォルダの選択・列挙・読み込み（iOS）
+lib/
+  folder_access.dart             DCIM を探してサブフォルダを辿る
+  exif_info.dart                 EXIF を読む
+  arw_preview.dart               ARW の埋め込み JPEG を探す
+  photo.dart                     同じ名前の RAW と JPEG をまとめる
+  photo_loader.dart              サムネイルと EXIF を必要なときに読み、キャッシュする
+  photo_list_page.dart           一覧画面
+  photo_detail_page.dart         詳細画面
+  kind_badge.dart                「RAW+JPEG」などのバッジ
+```
+
+- 外付けドライブ（カメラのカード）の中を読むには、選ばれたフォルダの URL で `startAccessingSecurityScopedResource()` を呼ぶ必要があります。そのため、フォルダの選択・列挙・読み込みは [Pigeon](https://pub.dev/packages/pigeon) で iOS 側に書いています
+- Dart から見えるのは「フォルダを選ぶ」「フォルダの中身を返す」「ファイルの一部をバイト列で返す」の 3 つだけで、OS に依存しない形にしています
+- ARW は 1 枚数十 MB あるので全体は読まず、先頭（IFD と EXIF）と、使う埋め込み JPEG の部分だけを読みます
+- EXIF は [exif](https://pub.dev/packages/exif) パッケージで読みます
+
+## 動かし方
+
+### 必要なもの
+
+- Flutter 3.50.3（stable）
+- Xcode
+- iPad（USB-C）と、USB-C でつなげるカメラ（Sony α7 V を想定）
+
+### カメラの設定（Sony α7 V の場合）
+
+- USB 接続モード：**マスストレージ（MSC）**
+- USB LUN 設定：**シングル**
+- リモート撮影：**切**
+- 写真はスロット 1 のカードに記録する
+
+カメラを iPad につなぐと、ファイル App にカメラ（カード）が外付けドライブとして出ます。アプリの「フォルダを選ぶ」から、そのドライブの `DCIM` フォルダ（またはドライブそのもの）を選んでください。
+
+### Personal Team（無料）で署名して iPad に入れる
+
+Apple Developer Program に入っていなくても、Xcode の Personal Team で実機に入れられます。
+
+1. `flutter pub get`
+2. `open ios/Runner.xcworkspace` で Xcode を開く
+3. Runner ターゲットの「Signing & Capabilities」で、Team に自分の Personal Team を選ぶ
+   - Bundle ID が他と被ると署名できません。そのときは `io.github.takashi0602.flutterDcimViewerSample` を自分のものに変えてください
+   - Capability は何も追加していません
+4. iPad をつないで `flutter run`
+5. 初回は iPad の「設定 > 一般 > VPN とデバイス管理」で、自分の開発者 App を信頼する
+
+Personal Team で入れたアプリは 7 日で期限が切れるので、そのたびに入れ直してください。
+
+### Pigeon のコードを作り直すとき
+
+`pigeons/folder_access_api.dart` を変えたら、次のコマンドで Dart と Swift のコードを生成し直します。
+
+```sh
+dart run pigeon --input pigeons/folder_access_api.dart
+```
+
+## やっていないこと
+
+- Android・macOS の実装（使っているパッケージは Android にも対応しています）
+- RAW 現像、画像の編集、カードへの書き込み
+- 動画（一覧にも出しません）
+- 写真ライブラリへの取り込み
