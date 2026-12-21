@@ -8,9 +8,10 @@ Flutter アドベントカレンダーの記事「撮ったその場で、SDカ�
 
 ## できること
 
-- カードの `DCIM` フォルダ（またはカードそのもの）を選ぶと、サブフォルダまで辿って JPEG（.JPG）と RAW（.ARW）を一覧にする
+- カードを選ぶと、`DCIM` の中をサブフォルダまで辿って JPEG（.JPG）と RAW（.ARW）を一覧にする。番号の大きい（新しい）フォルダから、見つかった分から順に表示する
 - 同じ名前の JPEG と ARW は 1 枚にまとめ、「RAW+JPEG」のバッジを付ける
 - サムネイルは、JPEG は縮小して、ARW は**埋め込みプレビュー JPEG を取り出して**表示する（RAW 現像はしない）
+- 縦位置で撮った写真も縦に表示する。ARW の埋め込みプレビューには向きの情報がないので、ARW 本体に書かれた向きを JPEG に書き足してからデコードする
 - シャッタースピード・F値・ISO 感度・焦点距離・レンズ名・撮影日時を、一覧に小さく、詳細画面で全部表示する
 - カードは**読み取りのみ**（書き込み・削除・移動はしない）
 
@@ -24,7 +25,7 @@ ios/Runner/FolderAccess.swift    フォルダの選択・列挙・読み込み�
 lib/
   folder_access.dart             DCIM を探してサブフォルダを辿る
   exif_info.dart                 EXIF を読む
-  arw_preview.dart               ARW の埋め込み JPEG を探す
+  arw_preview.dart               ARW の埋め込み JPEG を探し、向きを書き足す
   photo.dart                     同じ名前の RAW と JPEG をまとめる
   photo_loader.dart              サムネイルと EXIF を必要なときに読み、キャッシュする
   photo_list_page.dart           一覧画面
@@ -52,7 +53,11 @@ lib/
 - リモート撮影：**切**
 - 写真はスロット 1 のカードに記録する
 
-カメラを iPad につなぐと、ファイル App にカメラ（カード）が外付けドライブとして出ます。アプリの「フォルダを選ぶ」から、そのドライブの `DCIM` フォルダ（またはドライブそのもの）を選んでください。
+カメラを iPad につなぐと、カードが外付けドライブとして見えるようになります。
+
+1. アプリの「カードを選ぶ」を押す
+2. 左の「場所」に出るカードを選ぶ
+3. `DCIM` と `PRIVATE` のフォルダが見えたら、そのまま右上の「開く」を押す（`DCIM` を開いた状態で「開く」を押しても読めます）
 
 ### Personal Team（無料）で署名して iPad に入れる
 
@@ -70,10 +75,11 @@ Personal Team で入れたアプリは 7 日で期限が切れるので、その
 
 ### Pigeon のコードを作り直すとき
 
-`pigeons/folder_access_api.dart` を変えたら、次のコマンドで Dart と Swift のコードを生成し直します。
+`pigeons/folder_access_api.dart` を変えたら、次のコマンドで Dart と Swift のコードを生成し直します（Dart のコードは整形してからコミットしています）。
 
 ```sh
 dart run pigeon --input pigeons/folder_access_api.dart
+dart format lib/folder_access_api.g.dart
 ```
 
 ## やっていないこと
