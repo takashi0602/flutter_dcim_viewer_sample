@@ -2,9 +2,9 @@
 
 カメラを USB-C で iPad に直結し、SD カードの中の写真を Flutter で一覧・EXIF 表示するサンプルです。
 
-Flutter アドベントカレンダーの記事「撮ったその場で、SDカードの中をFlutterで覗く」用に作りました。
+[Flutter Advent Calendar 2026](https://qiita.com/advent-calendar/2026/flutter) の 22 日目の記事用に作りました。
 
-- 記事：（公開したらリンクを貼る）
+- 記事：[カメラで撮った写真を iPad で見る Flutter アプリを作る](https://semi.uyupun.tech/presentations/2026/12-22/takashi/)
 
 ## できること
 
