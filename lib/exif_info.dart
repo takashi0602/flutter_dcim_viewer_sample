@@ -2,9 +2,10 @@ import 'dart:typed_data';
 
 import 'package:exif/exif.dart';
 
-/// 一覧と詳細に出す EXIF（表示用の文字列）
+/// 一覧と詳細に出す EXIF（表示用の文字列）と、写真の向き
 class ExifInfo {
   const ExifInfo({
+    this.orientation = 1,
     this.takenAt,
     this.shutterSpeed,
     this.fNumber,
@@ -13,6 +14,9 @@ class ExifInfo {
     this.lens,
     this.camera,
   });
+
+  /// 向き（EXIF の Orientation）。1 が横位置、6 と 8 が縦位置
+  final int orientation;
 
   /// 撮影日時（例：2026/12/21 09:30:15）
   final String? takenAt;
@@ -69,6 +73,10 @@ Future<ExifInfo> readExifInfo(Uint8List head) async {
   final focalLength = number('EXIF FocalLength');
 
   return ExifInfo(
+    orientation: switch (tags['Image Orientation']?.values.toList()) {
+      [final int value, ...] => value,
+      _ => 1,
+    },
     // "2026:12:21 09:30:15" → "2026/12/21 09:30:15"
     takenAt: text('EXIF DateTimeOriginal')
         ?.replaceFirst(':', '/')

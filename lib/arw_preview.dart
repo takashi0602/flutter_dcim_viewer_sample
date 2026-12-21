@@ -113,3 +113,27 @@ int? _jpegEnd(Uint8List bytes, int start) {
   }
   return null;
 }
+
+/// JPEG の先頭に、向き（EXIF の Orientation）だけを書いた APP1 を足す。
+///
+/// ARW の埋め込み JPEG には EXIF が入っておらず、縦位置で撮っても横向きのまま。
+/// 向きは ARW 本体の IFD0 に書かれているので、それを JPEG に書き足しておくと、
+/// Flutter がデコードするときに回してくれる
+Uint8List withOrientation(Uint8List jpeg, int orientation) {
+  final hasExif = jpeg.length > 4 && jpeg[2] == 0xFF && jpeg[3] == 0xE1;
+  if (orientation < 2 || orientation > 8 || hasExif) return jpeg;
+  final app1 = [
+    0xFF, 0xE1, 0x00, 0x22, // APP1。長さは 34 バイト
+    0x45, 0x78, 0x69, 0x66, 0x00, 0x00, // "Exif\0\0"
+    0x4D, 0x4D, 0x00, 0x2A, 0x00, 0x00, 0x00, 0x08, // TIFF ヘッダ（ビッグエンディアン）
+    0x00, 0x01, // IFD0 の項目は 1 つ
+    0x01, 0x12, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, // Orientation、SHORT が 1 個
+    0x00, orientation, 0x00, 0x00, // 値
+    0x00, 0x00, 0x00, 0x00, // 次の IFD はない
+  ];
+  // SOI（FFD8）のすぐ後ろに差し込む
+  return Uint8List(jpeg.length + app1.length)
+    ..setRange(0, 2, jpeg)
+    ..setAll(2, app1)
+    ..setRange(2 + app1.length, jpeg.length + app1.length, jpeg, 2);
+}

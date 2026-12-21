@@ -78,10 +78,12 @@ class PhotoLoader {
     DcimFile raw,
     JpegRange Function(List<JpegRange> jpegs) pick,
   ) async {
-    final jpegs = (await _arw(raw)).jpegs;
-    if (jpegs.isEmpty) throw StateError('${raw.name} に JPEG がありません');
-    final jpeg = pick(jpegs);
-    return _read(raw, offset: jpeg.offset, length: jpeg.length);
+    final arw = await _arw(raw);
+    if (arw.jpegs.isEmpty) throw StateError('${raw.name} に JPEG がありません');
+    final jpeg = pick(arw.jpegs);
+    final bytes = await _read(raw, offset: jpeg.offset, length: jpeg.length);
+    // 縦位置の写真が横向きに出ないよう、ARW 本体の向きを書き足す
+    return withOrientation(bytes, arw.exif.orientation);
   }
 
   /// ARW の先頭だけを読み、EXIF と埋め込み JPEG の位置を取り出す
