@@ -43,29 +43,31 @@ class FolderAccess {
   /// フォルダを選んでもらう。キャンセルされたら null
   Future<FolderEntry?> pickFolder() => _api.pickFolder();
 
-  /// 選ばれたフォルダから DCIM を探し、その下の JPEG と ARW を集める。
+  /// 選ばれたフォルダから DCIM を探し、その下の JPEG と ARW をフォルダごとに返す。
   /// カードのルートが選ばれたときは、その中の DCIM を使う。
-  Future<List<DcimFile>> listDcimFiles(FolderEntry picked) async {
+  /// 番号の大きい（新しい）フォルダから返すので、最近の写真から並べられる
+  Stream<List<DcimFile>> listDcimFiles(FolderEntry picked) async* {
     bool isDcim(FolderEntry e) =>
         e.isDirectory && e.name.toUpperCase() == 'DCIM';
     final dcim = isDcim(picked)
         ? picked
         : (await _api.listDirectory(picked.id)).where(isDcim).firstOrNull;
     if (dcim == null) throw const DcimNotFoundException();
-
-    final files = <DcimFile>[];
-    await _collect(dcim, files);
-    return files;
+    yield* _collect(dcim);
   }
 
-  Future<void> _collect(FolderEntry folder, List<DcimFile> out) async {
-    for (final entry in await _api.listDirectory(folder.id)) {
-      final file = DcimFile(entry, folderName: folder.name);
-      if (entry.isDirectory) {
-        await _collect(entry, out);
-      } else if (_photoExtensions.contains(file.extension)) {
-        out.add(file);
-      }
+  Stream<List<DcimFile>> _collect(FolderEntry folder) async* {
+    final entries = await _api.listDirectory(folder.id);
+    final files = [
+      for (final entry in entries)
+        if (!entry.isDirectory) DcimFile(entry, folderName: folder.name),
+    ].where((file) => _photoExtensions.contains(file.extension)).toList();
+    if (files.isNotEmpty) yield files;
+
+    final subfolders = entries.where((entry) => entry.isDirectory).toList()
+      ..sort((a, b) => b.name.compareTo(a.name));
+    for (final subfolder in subfolders) {
+      yield* _collect(subfolder);
     }
   }
 

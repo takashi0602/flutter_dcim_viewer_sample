@@ -22,19 +22,23 @@ class _PhotoListPageState extends State<PhotoListPage> {
   bool _loading = false;
   String? _error;
 
+  /// カードを選び、見つかったフォルダの分から一覧に足していく
   Future<void> _pickFolder() async {
     final folder = await _folderAccess.pickFolder();
     if (folder == null) return;
     setState(() {
       _folder = folder;
-      _loader = PhotoLoader(_folderAccess); // 前のフォルダのキャッシュは捨てる
+      _loader = PhotoLoader(_folderAccess); // 前のカードのキャッシュは捨てる
       _photos = [];
       _loading = true;
       _error = null;
     });
+    final files = <DcimFile>[];
     try {
-      final files = await _folderAccess.listDcimFiles(folder);
-      setState(() => _photos = groupPhotos(files));
+      await for (final found in _folderAccess.listDcimFiles(folder)) {
+        files.addAll(found);
+        setState(() => _photos = groupPhotos(files));
+      }
     } on Exception catch (e) {
       setState(() => _error = e.toString());
     } finally {
@@ -48,9 +52,16 @@ class _PhotoListPageState extends State<PhotoListPage> {
       appBar: AppBar(
         title: Text(switch (_folder) {
           null => 'DCIM Viewer',
-          final folder when _loading || _error != null => folder.name,
+          final folder when _error != null => folder.name,
           final folder => '${folder.name}（${_photos.length} 枚）',
         }),
+        // 一覧を出したあとも読み込んでいる間は、上にバーを出す
+        bottom: _loading && _photos.isNotEmpty
+            ? const PreferredSize(
+                preferredSize: Size.fromHeight(4),
+                child: LinearProgressIndicator(),
+              )
+            : null,
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _loading ? null : _pickFolder,
@@ -62,7 +73,6 @@ class _PhotoListPageState extends State<PhotoListPage> {
   }
 
   Widget _buildBody() {
-    if (_loading) return const Center(child: CircularProgressIndicator());
     if (_error case final error?) {
       return _Message(icon: Icons.error_outline, text: error);
     }
@@ -75,7 +85,9 @@ class _PhotoListPageState extends State<PhotoListPage> {
       );
     }
     if (_photos.isEmpty) {
-      return const _Message(icon: Icons.photo_library, text: '写真がありません');
+      return _loading
+          ? const Center(child: CircularProgressIndicator())
+          : const _Message(icon: Icons.photo_library, text: '写真がありません');
     }
     // builder なので、画面に出るセルの分だけ作られる（＝その分だけ読み込む）
     return GridView.builder(
