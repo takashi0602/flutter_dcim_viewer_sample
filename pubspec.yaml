@@ -8,6 +8,7 @@ environment:
   sdk: ^3.14.3
 
 dependencies:
+  exif: ^3.3.0
   flutter:
     sdk: flutter
   material_ui: ^1.1.0
