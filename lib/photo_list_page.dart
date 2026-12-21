@@ -62,11 +62,13 @@ class _PhotoListPageState extends State<PhotoListPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(switch (_folder) {
-          null => 'DCIM Viewer',
-          final folder when _error != null => folder.name,
-          final folder => '${folder.name}（${_photos.length} 枚）',
-        }),
+        // 選んだフォルダの名前は出さない。カードのいちばん上を選ぶと、
+        // iPadOS がカードに付けた識別子（意味のない英数字）になるため
+        title: Text(
+          _folder == null || _error != null
+              ? 'DCIM Viewer'
+              : 'DCIM Viewer（${_photos.length} 枚）',
+        ),
         // 一覧を出したあとも読み込んでいる間は、上にバーを出す
         bottom: _loading && _photos.isNotEmpty
             ? const PreferredSize(
