@@ -80,7 +80,7 @@ class _PhotoListPageState extends State<PhotoListPage> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _loading ? null : _pickFolder,
         icon: const Icon(Icons.sd_card),
-        label: const Text('フォルダを選ぶ'),
+        label: const Text('カードを選ぶ'),
       ),
       body: _buildBody(),
     );
@@ -94,8 +94,9 @@ class _PhotoListPageState extends State<PhotoListPage> {
       return const _Message(
         icon: Icons.photo_camera,
         text:
-            'カメラを USB-C でつなぎ、「フォルダを選ぶ」から\n'
-            'カードの DCIM フォルダ（またはカードそのもの）を選んでください',
+            'カメラの USB 接続モードを「マスストレージ」にして USB-C でつなぎ、\n'
+            '「カードを選ぶ」から、左の「場所」に出るカードを選びます。\n'
+            'DCIM と PRIVATE のフォルダが見えたら、そのまま右上の「開く」を押します',
       );
     }
     if (_photos.isEmpty) {
@@ -106,7 +107,7 @@ class _PhotoListPageState extends State<PhotoListPage> {
     // builder なので、画面に出るセルの分だけ作られる（＝その分だけ読み込む）
     return GridView.builder(
       controller: _scrollController,
-      // 下は「フォルダを選ぶ」ボタンに最後の行が隠れないように空ける
+      // 下は「カードを選ぶ」ボタンに最後の行が隠れないように空ける
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
       gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
         maxCrossAxisExtent: 240,

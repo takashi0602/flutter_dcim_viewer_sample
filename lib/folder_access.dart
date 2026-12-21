@@ -27,7 +27,8 @@ class DcimNotFoundException implements Exception {
   const DcimNotFoundException();
 
   @override
-  String toString() => 'DCIM フォルダが見つかりません。カードの DCIM フォルダか、カードそのものを選んでください';
+  String toString() =>
+      'DCIM フォルダが見つかりません。\n「カードを選ぶ」から、カードそのもの（DCIM と PRIVATE が見える場所）を選び直してください';
 }
 
 /// カードのフォルダを読むクラス。
