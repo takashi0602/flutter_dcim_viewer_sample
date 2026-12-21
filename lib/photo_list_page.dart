@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'folder_access.dart';
+import 'photo.dart';
 import 'photo_loader.dart';
 
 /// 一覧画面
@@ -15,7 +16,7 @@ class _PhotoListPageState extends State<PhotoListPage> {
   final _folderAccess = FolderAccess();
   late var _loader = PhotoLoader(_folderAccess);
   FolderEntry? _folder;
-  List<DcimFile> _files = [];
+  List<Photo> _photos = [];
   bool _loading = false;
   String? _error;
 
@@ -25,18 +26,13 @@ class _PhotoListPageState extends State<PhotoListPage> {
     setState(() {
       _folder = folder;
       _loader = PhotoLoader(_folderAccess); // 前のフォルダのキャッシュは捨てる
-      _files = [];
+      _photos = [];
       _loading = true;
       _error = null;
     });
     try {
       final files = await _folderAccess.listDcimFiles(folder);
-      // 撮影日時の新しい順。EXIF を読むには全ファイルを開く必要があるので、
-      // カメラが撮影時に書き込む更新日時で並べる
-      files.sort(
-        (a, b) => b.entry.modifiedAtMillis.compareTo(a.entry.modifiedAtMillis),
-      );
-      setState(() => _files = files);
+      setState(() => _photos = groupPhotos(files));
     } on Exception catch (e) {
       setState(() => _error = e.toString());
     } finally {
@@ -51,7 +47,7 @@ class _PhotoListPageState extends State<PhotoListPage> {
         title: Text(switch (_folder) {
           null => 'DCIM Viewer',
           final folder when _loading || _error != null => folder.name,
-          final folder => '${folder.name}（${_files.length} ファイル）',
+          final folder => '${folder.name}（${_photos.length} 枚）',
         }),
       ),
       floatingActionButton: FloatingActionButton.extended(
@@ -76,7 +72,7 @@ class _PhotoListPageState extends State<PhotoListPage> {
             'カードの DCIM フォルダ（またはカードそのもの）を選んでください',
       );
     }
-    if (_files.isEmpty) {
+    if (_photos.isEmpty) {
       return const _Message(icon: Icons.photo_library, text: '写真がありません');
     }
     // builder なので、画面に出るセルの分だけ作られる（＝その分だけ読み込む）
@@ -89,18 +85,18 @@ class _PhotoListPageState extends State<PhotoListPage> {
         crossAxisSpacing: 12,
         childAspectRatio: 0.95,
       ),
-      itemCount: _files.length,
+      itemCount: _photos.length,
       itemBuilder: (context, index) =>
-          _PhotoTile(loader: _loader, file: _files[index]),
+          _PhotoTile(loader: _loader, photo: _photos[index]),
     );
   }
 }
 
 class _PhotoTile extends StatelessWidget {
-  const _PhotoTile({required this.loader, required this.file});
+  const _PhotoTile({required this.loader, required this.photo});
 
   final PhotoLoader loader;
-  final DcimFile file;
+  final Photo photo;
 
   @override
   Widget build(BuildContext context) {
@@ -114,25 +110,31 @@ class _PhotoTile extends StatelessWidget {
             borderRadius: .circular(8),
             child: ColoredBox(
               color: Colors.black,
-              child: Image(
-                // 表示サイズ（論理 240px × 画面の倍率）まで縮めてデコードする
-                image: ResizeImage(
-                  PhotoImage(loader, file),
-                  width: 480,
-                  height: 480,
-                  policy: .fit,
-                ),
-                fit: .contain,
-                errorBuilder: (_, _, _) =>
-                    const Icon(Icons.broken_image_outlined),
+              child: Stack(
+                fit: .expand,
+                children: [
+                  Image(
+                    // 表示サイズ（論理 240px × 画面の倍率）まで縮めてデコードする
+                    image: ResizeImage(
+                      PhotoImage(loader, photo),
+                      width: 480,
+                      height: 480,
+                      policy: .fit,
+                    ),
+                    fit: .contain,
+                    errorBuilder: (_, _, _) =>
+                        const Icon(Icons.broken_image_outlined),
+                  ),
+                  Positioned(left: 6, top: 6, child: KindBadge(photo.kind)),
+                ],
               ),
             ),
           ),
         ),
         const SizedBox(height: 6),
-        Text(file.name, style: textTheme.titleSmall, maxLines: 1),
+        Text(photo.name, style: textTheme.titleSmall, maxLines: 1),
         FutureBuilder(
-          future: loader.exif(file),
+          future: loader.exif(photo),
           builder: (context, snapshot) => Text(
             snapshot.data?.summary ?? '',
             style: textTheme.bodySmall,
@@ -141,6 +143,36 @@ class _PhotoTile extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// 「RAW+JPEG」「RAW」「JPEG」のバッジ
+class KindBadge extends StatelessWidget {
+  const KindBadge(this.kind, {super.key});
+
+  final String kind;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final highlight = kind == 'RAW+JPEG';
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: highlight ? colorScheme.primary : Colors.black54,
+        borderRadius: .circular(4),
+      ),
+      child: Padding(
+        padding: const .symmetric(horizontal: 6, vertical: 2),
+        child: Text(
+          kind,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: .bold,
+            color: highlight ? colorScheme.onPrimary : Colors.white,
+          ),
+        ),
+      ),
     );
   }
 }
