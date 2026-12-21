@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'photo_list_page.dart';
+
 void main() {
   runApp(const DcimViewerApp());
 }
@@ -14,7 +16,7 @@ class DcimViewerApp extends StatelessWidget {
       theme: ThemeData(
         colorScheme: .fromSeed(seedColor: Colors.teal, brightness: .dark),
       ),
-      home: const Scaffold(body: Center(child: Text('DCIM Viewer'))),
+      home: const PhotoListPage(),
     );
   }
 }
