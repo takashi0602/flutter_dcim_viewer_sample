@@ -17,10 +17,22 @@ class PhotoListPage extends StatefulWidget {
 class _PhotoListPageState extends State<PhotoListPage> {
   final _folderAccess = FolderAccess();
   late var _loader = PhotoLoader(_folderAccess);
+
+  /// 一覧のスクロール位置。iPad では左上の戻るボタンのタップが
+  /// 「ステータスバーのタップ（一番上に戻る）」としても届き、詳細画面から戻ると
+  /// 一番上に戻ってしまう。Scaffold が一番上に戻す対象にしないよう、自分で持つ
+  final _scrollController = ScrollController();
+
   FolderEntry? _folder;
   List<Photo> _photos = [];
   bool _loading = false;
   String? _error;
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
 
   /// カードを選び、見つかったフォルダの分から一覧に足していく
   Future<void> _pickFolder() async {
@@ -91,6 +103,7 @@ class _PhotoListPageState extends State<PhotoListPage> {
     }
     // builder なので、画面に出るセルの分だけ作られる（＝その分だけ読み込む）
     return GridView.builder(
+      controller: _scrollController,
       // 下は「フォルダを選ぶ」ボタンに最後の行が隠れないように空ける
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
       gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
