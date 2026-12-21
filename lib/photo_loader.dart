@@ -53,15 +53,34 @@ class PhotoLoader {
   /// サムネイルにする JPEG のバイト列。
   /// RAW があれば埋め込みプレビュー（RAW 現像はしない）、なければ JPEG そのもの。
   /// プレビューは 500KB ほどなので、10MB ほどある JPEG より速く読める
-  Future<Uint8List> thumbnailJpeg(Photo photo) async {
-    final raw = photo.raw;
-    if (raw == null) return _read(photo.jpeg!);
+  Future<Uint8List> thumbnailJpeg(Photo photo) =>
+      switch ((photo.raw, photo.jpeg)) {
+        (final raw?, _) => _readArwJpeg(
+          raw,
+          (jpegs) => jpegs.firstWhere(
+            (j) => j.length >= _minThumbnailSize,
+            orElse: () => jpegs.last,
+          ),
+        ),
+        (_, final jpeg?) => _read(jpeg),
+        _ => throw StateError('ファイルがありません'),
+      };
+
+  /// 詳細画面に大きく出す JPEG のバイト列。
+  /// JPEG があればそれ（カメラが仕上げた画像）、RAW だけなら一番大きい埋め込み JPEG
+  Future<Uint8List> fullJpeg(Photo photo) => switch ((photo.jpeg, photo.raw)) {
+    (final jpeg?, _) => _read(jpeg),
+    (_, final raw?) => _readArwJpeg(raw, (jpegs) => jpegs.last),
+    _ => throw StateError('ファイルがありません'),
+  };
+
+  Future<Uint8List> _readArwJpeg(
+    DcimFile raw,
+    JpegRange Function(List<JpegRange> jpegs) pick,
+  ) async {
     final jpegs = (await _arw(raw)).jpegs;
     if (jpegs.isEmpty) throw StateError('${raw.name} に JPEG がありません');
-    final jpeg = jpegs.firstWhere(
-      (j) => j.length >= _minThumbnailSize,
-      orElse: () => jpegs.last,
-    );
+    final jpeg = pick(jpegs);
     return _read(raw, offset: jpeg.offset, length: jpeg.length);
   }
 
@@ -85,15 +104,35 @@ class PhotoLoader {
 
 typedef _Arw = ({ExifInfo exif, List<JpegRange> jpegs});
 
+/// 一覧のサムネイル。表示する大きさ（論理 240px × 画面の倍率）まで縮めてデコードする
+ImageProvider thumbnailImage(PhotoLoader loader, Photo photo) => ResizeImage(
+  PhotoImage(loader, photo),
+  width: 480,
+  height: 480,
+  policy: .fit,
+);
+
+/// 詳細画面の画像。長い辺が maxSize ピクセルに収まるよう縮めてデコードする
+ImageProvider fullImage(PhotoLoader loader, Photo photo, int maxSize) =>
+    ResizeImage(
+      PhotoImage(loader, photo, full: true),
+      width: maxSize,
+      height: maxSize,
+      policy: .fit,
+    );
+
 /// カードの写真を、画面に出るときに読み込む ImageProvider。
 ///
 /// ResizeImage で包んで大きさを指定すると、デコードするときに縮小される。
 /// ImageCache に載るので、スクロールして戻っても読み直さない。
 class PhotoImage extends ImageProvider<PhotoImage> {
-  const PhotoImage(this.loader, this.photo);
+  const PhotoImage(this.loader, this.photo, {this.full = false});
 
   final PhotoLoader loader;
   final Photo photo;
+
+  /// true なら詳細画面用の大きい画像、false なら一覧のサムネイル
+  final bool full;
 
   @override
   Future<PhotoImage> obtainKey(ImageConfiguration configuration) =>
@@ -104,7 +143,9 @@ class PhotoImage extends ImageProvider<PhotoImage> {
       MultiFrameImageStreamCompleter(codec: _decode(decode), scale: 1);
 
   Future<ui.Codec> _decode(ImageDecoderCallback decode) async {
-    final bytes = await loader.thumbnailJpeg(photo);
+    final bytes = await (full
+        ? loader.fullJpeg(photo)
+        : loader.thumbnailJpeg(photo));
     return decode(await ui.ImmutableBuffer.fromUint8List(bytes));
   }
 
@@ -112,10 +153,11 @@ class PhotoImage extends ImageProvider<PhotoImage> {
   bool operator ==(Object other) =>
       other is PhotoImage &&
       other.loader == loader &&
-      other.photo.id == photo.id;
+      other.photo.id == photo.id &&
+      other.full == full;
 
   @override
-  int get hashCode => Object.hash(loader, photo.id);
+  int get hashCode => Object.hash(loader, photo.id, full);
 }
 
 /// 同時に実行する数を絞る。待っている中では、後から頼まれたもの

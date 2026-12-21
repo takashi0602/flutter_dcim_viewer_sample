@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'folder_access.dart';
+import 'kind_badge.dart';
 import 'photo.dart';
+import 'photo_detail_page.dart';
 import 'photo_loader.dart';
 
 /// 一覧画面
@@ -86,8 +88,15 @@ class _PhotoListPageState extends State<PhotoListPage> {
         childAspectRatio: 0.95,
       ),
       itemCount: _photos.length,
-      itemBuilder: (context, index) =>
-          _PhotoTile(loader: _loader, photo: _photos[index]),
+      itemBuilder: (context, index) => GestureDetector(
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (context) =>
+                PhotoDetailPage(loader: _loader, photo: _photos[index]),
+          ),
+        ),
+        child: _PhotoTile(loader: _loader, photo: _photos[index]),
+      ),
     );
   }
 }
@@ -114,13 +123,7 @@ class _PhotoTile extends StatelessWidget {
                 fit: .expand,
                 children: [
                   Image(
-                    // 表示サイズ（論理 240px × 画面の倍率）まで縮めてデコードする
-                    image: ResizeImage(
-                      PhotoImage(loader, photo),
-                      width: 480,
-                      height: 480,
-                      policy: .fit,
-                    ),
+                    image: thumbnailImage(loader, photo),
                     fit: .contain,
                     errorBuilder: (_, _, _) =>
                         const Icon(Icons.broken_image_outlined),
@@ -143,36 +146,6 @@ class _PhotoTile extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// 「RAW+JPEG」「RAW」「JPEG」のバッジ
-class KindBadge extends StatelessWidget {
-  const KindBadge(this.kind, {super.key});
-
-  final String kind;
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final highlight = kind == 'RAW+JPEG';
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: highlight ? colorScheme.primary : Colors.black54,
-        borderRadius: .circular(4),
-      ),
-      child: Padding(
-        padding: const .symmetric(horizontal: 6, vertical: 2),
-        child: Text(
-          kind,
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: .bold,
-            color: highlight ? colorScheme.onPrimary : Colors.white,
-          ),
-        ),
-      ),
     );
   }
 }
