@@ -114,20 +114,18 @@ class _PhotoTile extends StatelessWidget {
             borderRadius: .circular(8),
             child: ColoredBox(
               color: Colors.black,
-              child: file.extension == 'ARW'
-                  ? const Icon(Icons.raw_on, size: 48)
-                  : Image(
-                      // 表示サイズ（論理 240px × 画面の倍率）まで縮めてデコードする
-                      image: ResizeImage(
-                        PhotoImage(loader, file),
-                        width: 480,
-                        height: 480,
-                        policy: .fit,
-                      ),
-                      fit: .contain,
-                      errorBuilder: (_, _, _) =>
-                          const Icon(Icons.broken_image_outlined),
-                    ),
+              child: Image(
+                // 表示サイズ（論理 240px × 画面の倍率）まで縮めてデコードする
+                image: ResizeImage(
+                  PhotoImage(loader, file),
+                  width: 480,
+                  height: 480,
+                  policy: .fit,
+                ),
+                fit: .contain,
+                errorBuilder: (_, _, _) =>
+                    const Icon(Icons.broken_image_outlined),
+              ),
             ),
           ),
         ),
